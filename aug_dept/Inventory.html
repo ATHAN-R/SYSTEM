@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AUG DEPT. — Inventory</title>
+  <link rel="icon" href="https://placehold.co/32x32/FFFFFF/000000?text=AD">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Alfa+Slab+One&display=swap" rel="stylesheet">
+  <style> body{font-family:'Inter',sans-serif} .font-alfa{font-family:'Alfa Slab One',cursive} .lowrow{background:#fff7ed} </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+  <script> const notyf = new Notyf({duration:2500, position:{x:'right',y:'top'}}); </script>
+
+  <div class="flex h-full min-h-screen">
+   <aside class="w-64 bg-gray-800 text-white flex flex-col border-r border-gray-700 flex-shrink-0">
+  <div class="h-20 flex items-center justify-center border-b border-gray-700">
+    <h1 class="font-alfa text-4xl tracking-wider text-white">AUG DEPT.</h1>
+  </div>
+  <nav class="flex-1 px-4 py-6 space-y-2">
+    <a href="Dashboard.php" class="flex items-center py-2.5 px-4 rounded-lg hover:bg-gray-700">Dashboard</a>
+    <a href="Sales.html" class="flex items-center py-2.5 px-4 rounded-lg hover:bg-gray-700">Sales</a>
+    <a href="Inventory.html" class="flex items-center py-2.5 px-4 rounded-lg hover:bg-gray-700">Inventory</a>
+    <a href="UserManagement.html" class="admin-only flex items-center py-2.5 px-4 rounded-lg hover:bg-gray-700">User Management</a>
+    <a href="Settings.html" class="admin-only flex items-center py-2.5 px-4 rounded-lg hover:bg-gray-700">Settings</a>
+  </nav>
+  <div class="px-4 py-6 border-t border-gray-700">
+    <a href="index.html" class="flex items-center py-2.5 px-4 rounded-lg hover:bg-gray-700">Logout</a>
+  </div>
+</aside>
+<script>
+(async function initSession() {
+  try {
+    const res = await fetch('api/session.php', { cache: 'no-store' });
+    const s = await res.json();
+
+    if (!s.loggedIn) {
+      window.location.href = 'index.html';
+      return;
+    }
+
+    // Add welcome message
+    const welcome = document.createElement('div');
+    welcome.className = 'text-xs text-gray-300 text-center py-2 border-t border-gray-700';
+    welcome.textContent = `Welcome, ${s.role === 'admin' ? 'Admin' : 'Staff'} (${s.username})`;
+    document.querySelector('aside').appendChild(welcome);
+
+    // Hide admin-only items for staff
+    if (s.role !== 'admin') {
+      document.querySelectorAll('.admin-only').forEach(el => el.remove());
+    }
+  } catch (err) {
+    console.error('Session check failed', err);
+    window.location.href = 'index.html';
+  }
+})();
+</script>
+
+    <main class="flex-1 p-8 overflow-x-auto">
+      <!-- Breadcrumb + search -->
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <p class="text-sm text-gray-500">Dashboard / <span class="text-gray-800 font-medium">Inventory</span></p>
+          <h2 class="text-3xl font-bold text-gray-800 mt-2">Inventory</h2>
+        </div>
+        <div class="flex items-center gap-3">
+          <input id="searchInventory" type="text" placeholder="Search products, category..." class="border rounded px-3 py-1.5 text-sm" />
+          <p class="text-xs text-gray-400">Last updated: <span id="invUpdated">—</span></p>
+        </div>
+      </div>
+
+      <!-- Add / inline form (disabled for staff) -->
+      <div id="addContainer" class="bg-white p-6 rounded-xl shadow mb-6">
+        <form id="addForm" class="grid grid-cols-1 sm:grid-cols-7 gap-4 items-end">
+          <div>
+            <label class="block text-gray-600 text-sm font-semibold mb-1">Product</label>
+            <input id="productInput" type="text" class="w-full border rounded-md px-3 py-2 text-sm" placeholder="Polo Shirt" required>
+          </div>
+          <div>
+            <label class="block text-gray-600 text-sm font-semibold mb-1">Category</label>
+            <input id="categoryInput" type="text" class="w-full border rounded-md px-3 py-2 text-sm" placeholder="Category">
+          </div>
+          <div>
+            <label class="block text-gray-600 text-sm font-semibold mb-1">Size</label>
+            <input id="sizeInput" type="text" class="w-full border rounded-md px-3 py-2 text-sm" placeholder="M">
+          </div>
+          <div>
+            <label class="block text-gray-600 text-sm font-semibold mb-1">Price (₱)</label>
+            <input id="priceInput" type="number" step="0.01" class="w-full border rounded-md px-3 py-2 text-sm" value="0.00">
+          </div>
+          <div>
+            <label class="block text-gray-600 text-sm font-semibold mb-1">Quantity</label>
+            <input id="quantityInput" type="number" min="0" class="w-full border rounded-md px-3 py-2 text-sm" value="1">
+          </div>
+          <div>
+            <label class="block text-gray-600 text-sm font-semibold mb-1">Total (₱)</label>
+            <input id="totalInput" type="number" step="0.01" class="w-full border rounded-md px-3 py-2 text-sm" readonly>
+          </div>
+          <div class="flex gap-2">
+            <button type="reset" id="resetBtn" class="px-4 py-2 border rounded text-sm">Reset</button>
+            <button type="button" id="addBtn" class="px-4 py-2 bg-blue-600 text-white rounded text-sm">Add</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Inventory table -->
+      <div class="bg-white p-6 rounded-xl shadow">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-gray-700 font-semibold">Products</h3>
+          <div class="text-sm text-gray-500">Showing all items</div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm text-left">
+            <thead class="bg-blue-50 border-b">
+              <tr>
+                <th class="py-2 px-4 font-semibold text-gray-600">Product</th>
+                <th class="py-2 px-4 font-semibold text-gray-600">Category</th>
+                <th class="py-2 px-4 font-semibold text-gray-600">Size</th>
+                <th class="py-2 px-4 font-semibold text-gray-600">Price (₱)</th>
+                <th class="py-2 px-4 font-semibold text-gray-600">Quantity</th>
+                <th class="py-2 px-4 font-semibold text-gray-600">Total (₱)</th>
+                <th class="py-2 px-4 font-semibold text-gray-600 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="inventoryBody" class="divide-y"></tbody>
+          </table>
+          <div id="emptyInv" class="text-center py-4 text-gray-500 hidden">No products found.</div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // session & RBAC
+    (async function initSession() {
+      try {
+        const res = await fetch('api/session.php');
+        const s = await res.json();
+        if (!s.loggedIn) return location.href='index.html';
+        // hide admin-only links for staff
+        if (s.role !== 'admin') document.querySelectorAll('.admin-only').forEach(e=>e.style.display='none');
+        // staff gets view-only mode: disable add/edit/delete controls
+        if (s.role === 'staff') {
+          // disable add form
+          setTimeout(()=> {
+            document.querySelectorAll('#addContainer input, #addContainer select, #addContainer button').forEach(el=>{
+              el.disabled = true; el.classList.add('opacity-60','cursor-not-allowed');
+            });
+            notyf.info('Read-only mode enabled for staff');
+          }, 250);
+        }
+      } catch(e){ console.error(e); }
+    })();
+
+    const fmt = v => Number(v).toLocaleString(undefined,{minimumFractionDigits:2});
+    const productInput = document.getElementById('productInput');
+    const categoryInput = document.getElementById('categoryInput');
+    const sizeInput = document.getElementById('sizeInput');
+    const priceInput = document.getElementById('priceInput');
+    const quantityInput = document.getElementById('quantityInput');
+    const totalInput = document.getElementById('totalInput');
+    const addBtn = document.getElementById('addBtn');
+    const inventoryBody = document.getElementById('inventoryBody');
+
+    function updateTotal() { totalInput.value = (Number(priceInput.value)*Number(quantityInput.value)).toFixed(2); }
+    priceInput.addEventListener('input', updateTotal);
+    quantityInput.addEventListener('input', updateTotal);
+
+    // API helpers
+    async function apiGet(){ const r = await fetch('api/inventory.php?action=get'); return await r.json(); }
+    async function apiAdd(d){ const r = await fetch('api/inventory.php?action=add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}); return await r.json(); }
+    async function apiUpdate(d){ const r = await fetch('api/inventory.php?action=update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}); return await r.json(); }
+    async function apiDelete(id){ const r = await fetch('api/inventory.php?action=delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}); return await r.json(); }
+
+    function esc(s){ return (s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+    function createRow(item, threshold=5) {
+      const tr = document.createElement('tr');
+      if (Number(item.quantity) < Number(threshold)) tr.classList.add('lowrow');
+      tr.innerHTML = `
+        <td class="py-2 px-4 font-medium">${esc(item.product)}</td>
+        <td class="py-2 px-4">${esc(item.category)}</td>
+        <td class="py-2 px-4">${esc(item.size)}</td>
+        <td class="py-2 px-4">₱${fmt(item.price)}</td>
+        <td class="py-2 px-4">${item.quantity}</td>
+        <td class="py-2 px-4">₱${fmt(item.total)}</td>
+        <td class="py-2 px-4 text-right">
+          <button class="editBtn text-blue-600 mr-3">Edit</button>
+          <button class="deleteBtn text-red-600">Delete</button>
+        </td>`;
+      // attach handlers
+      tr.querySelector('.editBtn').onclick = () => editRow(tr, item);
+      tr.querySelector('.deleteBtn').onclick = () => delRow(tr, item.id);
+      return tr;
+    }
+
+    async function renderTable(threshold = 5) {
+      inventoryBody.innerHTML = '';
+      const data = await apiGet();
+      if (!Array.isArray(data) || data.length === 0) { document.getElementById('emptyInv').classList.remove('hidden'); return; }
+      document.getElementById('emptyInv').classList.add('hidden');
+      data.forEach(i => inventoryBody.appendChild(createRow(i, threshold)));
+      document.getElementById('invUpdated').textContent = new Date().toLocaleString();
+      // if low-stock, toast
+      const lowCount = (data.filter(it=>Number(it.quantity) < Number(threshold))).length;
+      if (lowCount) notyf.warning(`${lowCount} item(s) below threshold (${threshold})`);
+    }
+
+    // Add item
+    addBtn.onclick = async ()=> {
+      const item = {
+        product: productInput.value.trim(),
+        category: categoryInput.value.trim(),
+        size: sizeInput.value.trim(),
+        price: Number(priceInput.value)||0,
+        quantity: Number(quantityInput.value)||0,
+        total: Number(totalInput.value)||0
+      };
+      if (!item.product) return notyf.error('Enter product name');
+      const res = await apiAdd(item);
+      if (res.success) { notyf.success('Product added'); document.getElementById('addForm').reset(); updateTotal(); await renderTable(document.getElementById('searchInventory').dataset.threshold || 5); }
+      else notyf.error(res.error || 'Add failed');
+    };
+
+    // edit row
+    function editRow(tr, item) {
+      // replace row with inputs
+      tr.innerHTML = `
+        <td class="py-2 px-3"><input class="w-full border rounded px-2 py-1 text-sm edit-product" value="${esc(item.product)}"></td>
+        <td class="py-2 px-3"><input class="w-full border rounded px-2 py-1 text-sm edit-category" value="${esc(item.category)}"></td>
+        <td class="py-2 px-3"><input class="w-full border rounded px-2 py-1 text-sm edit-size" value="${esc(item.size)}"></td>
+        <td class="py-2 px-3"><input type="number" step="0.01" class="w-24 border rounded px-2 py-1 text-sm edit-price" value="${item.price}"></td>
+        <td class="py-2 px-3"><input type="number" class="w-20 border rounded px-2 py-1 text-sm edit-qty" value="${item.quantity}"></td>
+        <td class="py-2 px-3"><input type="number" step="0.01" class="w-24 border rounded px-2 py-1 text-sm edit-total" value="${item.total}"></td>
+        <td class="py-2 px-3 text-right">
+          <button class="saveBtn text-green-600 mr-3">Save</button>
+          <button class="cancelBtn text-gray-600">Cancel</button>
+        </td>`;
+      const priceF = tr.querySelector('.edit-price');
+      const qtyF = tr.querySelector('.edit-qty');
+      const totalF = tr.querySelector('.edit-total');
+      function recalc(){ totalF.value = (Number(priceF.value)*Number(qtyF.value)).toFixed(2); }
+      priceF.oninput = recalc; qtyF.oninput = recalc;
+      tr.querySelector('.cancelBtn').onclick = ()=> renderTable(document.getElementById('searchInventory').dataset.threshold||5);
+      tr.querySelector('.saveBtn').onclick = async ()=> {
+        const updated = {
+          id: item.id,
+          product: tr.querySelector('.edit-product').value.trim(),
+          category: tr.querySelector('.edit-category').value.trim(),
+          size: tr.querySelector('.edit-size').value.trim(),
+          price: Number(priceF.value)||0,
+          quantity: Number(qtyF.value)||0,
+          total: Number(totalF.value)||0
+        };
+        const res = await apiUpdate(updated);
+        if (res.success) { notyf.success('Updated'); await renderTable(document.getElementById('searchInventory').dataset.threshold||5); } else notyf.error('Update failed');
+      };
+    }
+
+    // delete
+    async function delRow(tr, id) {
+      if (!confirm('Delete this product?')) return;
+      const res = await apiDelete(id);
+      if (res.success) { notyf.success('Deleted'); tr.remove(); if (!inventoryBody.children.length) document.getElementById('emptyInv').classList.remove('hidden'); }
+      else notyf.error('Delete failed');
+    }
+
+    // search filter
+    document.getElementById('searchInventory').addEventListener('input', async e=>{
+      const q = e.target.value.toLowerCase();
+      const all = await apiGet();
+      const filtered = (all||[]).filter(i => (i.product||'').toLowerCase().includes(q) || (i.category||'').toLowerCase().includes(q) );
+      inventoryBody.innerHTML = '';
+      if (!filtered.length) { document.getElementById('emptyInv').classList.remove('hidden'); } else { document.getElementById('emptyInv').classList.add('hidden'); filtered.forEach(it=>inventoryBody.appendChild(createRow(it, document.getElementById('searchInventory').dataset.threshold||5))); }
+    });
+
+    // initial render
+    (async function init() {
+      updateTotal();
+      await renderTable(5);
+      setInterval(()=> renderTable(document.getElementById('searchInventory').dataset.threshold || 5), 30000);
+    })();
+  </script>
+</body>
+</html>
